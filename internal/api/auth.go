@@ -134,3 +134,84 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		"user":  user,
 	})
 }
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, currentUser(r))
+}
+
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	token, _ := bearerToken(r)
+	if err := store.DeleteSession(s.db, token); err != nil {
+		log.Println("logout:", err)
+		writeError(w, http.StatusInternalServerError, "erreur interne")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "déconnecté"})
+}
+
+type forgotRequest struct {
+	Email string `json:"email"`
+}
+
+func (s *Server) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var req forgotRequest
+	if err := readJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "JSON invalide")
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+
+	code, err := ids.Code()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "erreur interne")
+		return
+	}
+	if err := store.SetResetCode(s.db, email, code); err != nil {
+		log.Println("forgot:", err)
+		writeError(w, http.StatusInternalServerError, "erreur interne")
+		return
+	}
+
+	log.Printf("[EMAIL] code de réinitialisation pour %s : %s", email, code)
+
+	writeJSON(w, http.StatusOK, map[string]string{
+		"message": "si ce compte existe, un code de réinitialisation a été envoyé",
+	})
+}
+
+type resetRequest struct {
+	Email       string `json:"email"`
+	Code        string `json:"code"`
+	NewPassword string `json:"new_password"`
+}
+
+func (s *Server) handleResetPassword(w http.ResponseWriter, r *http.Request) {
+	var req resetRequest
+	if err := readJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "JSON invalide")
+		return
+	}
+	if len(req.NewPassword) < 8 {
+		writeError(w, http.StatusBadRequest, "le mot de passe doit faire au moins 8 caractères")
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "erreur interne")
+		return
+	}
+
+	ok, err := store.ResetPassword(s.db, email, strings.TrimSpace(req.Code), string(hash))
+	if err != nil {
+		log.Println("reset:", err)
+		writeError(w, http.StatusInternalServerError, "erreur interne")
+		return
+	}
+	if !ok {
+		writeError(w, http.StatusBadRequest, "code invalide")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "mot de passe modifié, reconnectez-vous"})
+}

@@ -52,3 +52,28 @@ func ConfirmUser(db *sql.DB, email, code string) (bool, error) {
 	n, err := res.RowsAffected()
 	return n == 1, err
 }
+
+func SetResetCode(db *sql.DB, email, code string) error {
+	_, err := db.Exec(`UPDATE users SET reset_code = ? WHERE email = ?`, code, email)
+	return err
+}
+
+func ResetPassword(db *sql.DB, email, code, newHash string) (bool, error) {
+	res, err := db.Exec(
+		`UPDATE users SET password_hash = ?, reset_code = NULL
+		 WHERE email = ? AND reset_code = ?`,
+		newHash, email, code,
+	)
+	if err != nil {
+		return false, err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return false, err
+	}
+
+	_, err = db.Exec(
+		`DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?)`,
+		email,
+	)
+	return err == nil, err
+}

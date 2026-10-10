@@ -15,8 +15,15 @@ func New(db *sql.DB) *Server {
 
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
+
 	mux.HandleFunc("POST /api/register", s.handleRegister)
 	mux.HandleFunc("POST /api/confirm", s.handleConfirm)
 	mux.HandleFunc("POST /api/login", s.handleLogin)
+	mux.HandleFunc("POST /api/password/forgot", s.handleForgotPassword)
+	mux.HandleFunc("POST /api/password/reset", s.handleResetPassword)
+
+	mux.HandleFunc("GET /api/me", s.requireAuth(s.handleMe))
+	mux.HandleFunc("POST /api/logout", s.requireAuth(s.handleLogout))
+
 	return mux
 }
