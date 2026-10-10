@@ -77,3 +77,17 @@ func ResetPassword(db *sql.DB, email, code, newHash string) (bool, error) {
 	)
 	return err == nil, err
 }
+
+func CreateUserWithRole(db *sql.DB, email, passwordHash, role string, confirmed bool) (int64, error) {
+	res, err := db.Exec(
+		`INSERT INTO users (email, password_hash, role, confirmed) VALUES (?, ?, ?, ?)`,
+		email, passwordHash, role, confirmed,
+	)
+	if isUniqueViolation(err) {
+		return 0, ErrEmailTaken
+	}
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}

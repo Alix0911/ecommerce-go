@@ -121,3 +121,9 @@ func SearchProducts(db *sql.DB, f ProductFilter) ([]models.Product, error) {
 	}
 	return products, rows.Err()
 }
+
+func CountProducts(db *sql.DB) (int, error) {
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM products`).Scan(&n)
+	return n, err
+}
