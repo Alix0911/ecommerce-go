@@ -16,6 +16,6 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, v any) error {
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20) 
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	return json.NewDecoder(r.Body).Decode(v)
 }

@@ -1,11 +1,13 @@
 package api
 
 import (
+	"crypto/rand"
 	"errors"
 	"log"
 	"net/http"
 	"net/mail"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -62,5 +64,73 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusCreated, map[string]string{
 		"message": "compte créé, entrez le code de confirmation reçu par email",
+	})
+}
+
+type confirmRequest struct {
+	Email string `json:"email"`
+	Code  string `json:"code"`
+}
+
+func (s *Server) handleConfirm(w http.ResponseWriter, r *http.Request) {
+	var req confirmRequest
+	if err := readJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "JSON invalide")
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+
+	ok, err := store.ConfirmUser(s.db, email, strings.TrimSpace(req.Code))
+	if err != nil {
+		log.Println("confirm:", err)
+		writeError(w, http.StatusInternalServerError, "erreur interne")
+		return
+	}
+	if !ok {
+		writeError(w, http.StatusBadRequest, "code invalide ou compte déjà confirmé")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "compte confirmé"})
+}
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	var req credentials
+	if err := readJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "JSON invalide")
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+
+	user, err := store.GetUserByEmail(s.db, email)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusUnauthorized, "email ou mot de passe incorrect")
+		return
+	}
+	if err != nil {
+		log.Println("login:", err)
+		writeError(w, http.StatusInternalServerError, "erreur interne")
+		return
+	}
+
+	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)) != nil {
+		writeError(w, http.StatusUnauthorized, "email ou mot de passe incorrect")
+		return
+	}
+
+	if !user.Confirmed {
+		writeError(w, http.StatusForbidden, "compte non confirmé")
+		return
+	}
+
+	token := rand.Text()
+	if err := store.CreateSession(s.db, user.ID, token, 24*time.Hour); err != nil {
+		log.Println("login session:", err)
+		writeError(w, http.StatusInternalServerError, "erreur interne")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"token": token,
+		"user":  user,
 	})
 }

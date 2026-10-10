@@ -16,5 +16,7 @@ func New(db *sql.DB) *Server {
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/register", s.handleRegister)
+	mux.HandleFunc("POST /api/confirm", s.handleConfirm)
+	mux.HandleFunc("POST /api/login", s.handleLogin)
 	return mux
 }
