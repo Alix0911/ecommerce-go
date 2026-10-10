@@ -2,7 +2,9 @@ package main
 
 import (
 	"log"
+	"net/http"
 
+	"shop/internal/api"
 	"shop/internal/db"
 )
 
@@ -12,5 +14,8 @@ func main() {
 		log.Fatal(err)
 	}
 	defer database.Close()
-	log.Println("base OK")
+
+	srv := api.New(database)
+	log.Println("serveur démarré sur http://localhost:8080")
+	log.Fatal(http.ListenAndServe(":8080", srv.Routes()))
 }

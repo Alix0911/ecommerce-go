@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	_ "modernc.org/sqlite" 
+	_ "modernc.org/sqlite"
 )
 
 func Open(path string) (*sql.DB, error) {
