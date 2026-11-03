@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"log"
+	"os"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -12,7 +13,7 @@ import (
 )
 
 func main() {
-	database, err := db.Open("shop.db")
+	database, err := db.Open(envOr("DATABASE_URL", "postgres://shop:shop@localhost:5432/shop?sslmode=disable"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -71,4 +72,11 @@ func seedProducts(database *sql.DB) {
 		}
 	}
 	log.Printf("%d produits créés", len(products))
+}
+
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
 }

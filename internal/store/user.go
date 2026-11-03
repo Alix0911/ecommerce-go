@@ -3,32 +3,31 @@ package store
 import (
 	"database/sql"
 	"errors"
+
 	"shop/internal/models"
-	"strings"
 )
 
 var ErrEmailTaken = errors.New("email déjà utilisé")
 var ErrNotFound = errors.New("introuvable")
 
 func CreateUser(db *sql.DB, email, passwordHash, confirmCode string) (int64, error) {
-	res, err := db.Exec(
-		`INSERT INTO users (email, password_hash, confirm_code) VALUES (?, ?, ?)`,
+	var id int64
+	err := db.QueryRow(
+		`INSERT INTO users (email, password_hash, confirm_code) VALUES ($1, $2, $3)
+		 RETURNING id`,
 		email, passwordHash, confirmCode,
-	)
-	if err != nil {
-		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
-			return 0, ErrEmailTaken
-		}
-		return 0, err
+	).Scan(&id)
+	if isUniqueViolation(err) {
+		return 0, ErrEmailTaken
 	}
-	return res.LastInsertId()
+	return id, err
 }
 
 func GetUserByEmail(db *sql.DB, email string) (*models.User, error) {
 	var u models.User
 	err := db.QueryRow(
 		`SELECT id, email, password_hash, role, confirmed, created_at
-		 FROM users WHERE email = ?`, email,
+		 FROM users WHERE email = $1`, email,
 	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Role, &u.Confirmed, &u.CreatedAt)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -42,8 +41,8 @@ func GetUserByEmail(db *sql.DB, email string) (*models.User, error) {
 
 func ConfirmUser(db *sql.DB, email, code string) (bool, error) {
 	res, err := db.Exec(
-		`UPDATE users SET confirmed = 1, confirm_code = NULL
-		 WHERE email = ? AND confirm_code = ? AND confirmed = 0`,
+		`UPDATE users SET confirmed = TRUE, confirm_code = NULL
+		 WHERE email = $1 AND confirm_code = $2 AND confirmed = FALSE`,
 		email, code,
 	)
 	if err != nil {
@@ -54,14 +53,14 @@ func ConfirmUser(db *sql.DB, email, code string) (bool, error) {
 }
 
 func SetResetCode(db *sql.DB, email, code string) error {
-	_, err := db.Exec(`UPDATE users SET reset_code = ? WHERE email = ?`, code, email)
+	_, err := db.Exec(`UPDATE users SET reset_code = $1 WHERE email = $2`, code, email)
 	return err
 }
 
 func ResetPassword(db *sql.DB, email, code, newHash string) (bool, error) {
 	res, err := db.Exec(
-		`UPDATE users SET password_hash = ?, reset_code = NULL
-		 WHERE email = ? AND reset_code = ?`,
+		`UPDATE users SET password_hash = $1, reset_code = NULL
+		 WHERE email = $2 AND reset_code = $3`,
 		newHash, email, code,
 	)
 	if err != nil {
@@ -72,22 +71,21 @@ func ResetPassword(db *sql.DB, email, code, newHash string) (bool, error) {
 	}
 
 	_, err = db.Exec(
-		`DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?)`,
+		`DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = $1)`,
 		email,
 	)
 	return err == nil, err
 }
 
 func CreateUserWithRole(db *sql.DB, email, passwordHash, role string, confirmed bool) (int64, error) {
-	res, err := db.Exec(
-		`INSERT INTO users (email, password_hash, role, confirmed) VALUES (?, ?, ?, ?)`,
+	var id int64
+	err := db.QueryRow(
+		`INSERT INTO users (email, password_hash, role, confirmed) VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
 		email, passwordHash, role, confirmed,
-	)
+	).Scan(&id)
 	if isUniqueViolation(err) {
 		return 0, ErrEmailTaken
 	}
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+	return id, err
 }

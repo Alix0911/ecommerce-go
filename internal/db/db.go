@@ -3,22 +3,29 @@ package db
 import (
 	"database/sql"
 	"fmt"
+	"time"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-func Open(path string) (*sql.DB, error) {
-	dsn := fmt.Sprintf("file:%s?_pragma=foreign_keys(1)", path)
-
-	database, err := sql.Open("sqlite", dsn)
+func Open(dsn string) (*sql.DB, error) {
+	database, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return nil, err
 	}
 
-	database.SetMaxOpenConns(1)
+	database.SetMaxOpenConns(10)
 
-	if err := database.Ping(); err != nil {
-		return nil, err
+	// Postgres peut mettre quelques secondes à démarrer dans Docker
+	for attempt := 1; ; attempt++ {
+		err = database.Ping()
+		if err == nil {
+			break
+		}
+		if attempt == 10 {
+			return nil, fmt.Errorf("connexion à postgres: %w", err)
+		}
+		time.Sleep(time.Second)
 	}
 
 	if _, err := database.Exec(schema); err != nil {

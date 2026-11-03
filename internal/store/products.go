@@ -3,7 +3,10 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"shop/internal/ids"
 	"shop/internal/models"
@@ -28,12 +31,14 @@ func scanProduct(sc scanner) (*models.Product, error) {
 	return &p, nil
 }
 
+// 23505 = code SQLSTATE de Postgres pour une violation de contrainte UNIQUE
 func isUniqueViolation(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed")
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
 func GetProductByRef(db *sql.DB, ref string) (*models.Product, error) {
-	row := db.QueryRow(`SELECT `+productColumns+` FROM products WHERE ref = ?`, ref)
+	row := db.QueryRow(`SELECT `+productColumns+` FROM products WHERE ref = $1`, ref)
 	p, err := scanProduct(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -50,7 +55,7 @@ func CreateProduct(db *sql.DB, name, description, category string, priceHT, vatR
 		}
 		_, err = db.Exec(
 			`INSERT INTO products (ref, name, description, category, price_ht, vat_rate)
-			 VALUES (?, ?, ?, ?, ?, ?)`,
+			 VALUES ($1, $2, $3, $4, $5, $6)`,
 			ref, name, description, category, priceHT, vatRate,
 		)
 		if isUniqueViolation(err) {
@@ -78,26 +83,29 @@ func SearchProducts(db *sql.DB, f ProductFilter) ([]models.Product, error) {
 	var conds []string
 	var args []any
 
-	if f.Query != "" {
-		conds = append(conds, "(name LIKE ? OR description LIKE ?)")
-		like := "%" + f.Query + "%"
-		args = append(args, like, like)
-	}
-	if f.Category != "" {
-		conds = append(conds, "category = ?")
-		args = append(args, f.Category)
+	// ajoute une valeur aux arguments et renvoie son placeholder ($1, $2, ...)
+	arg := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
 	}
 
-	addRange := func(cond string, v *int64) {
+	if f.Query != "" {
+		like := arg("%" + f.Query + "%")
+		conds = append(conds, "(name ILIKE "+like+" OR description ILIKE "+like+")")
+	}
+	if f.Category != "" {
+		conds = append(conds, "category = "+arg(f.Category))
+	}
+
+	addRange := func(expr string, v *int64) {
 		if v != nil {
-			conds = append(conds, cond)
-			args = append(args, *v)
+			conds = append(conds, expr+arg(*v))
 		}
 	}
-	addRange("price_ht >= ?", f.MinHT)
-	addRange("price_ht <= ?", f.MaxHT)
-	addRange(ttcExpr+" >= ?", f.MinTTC)
-	addRange(ttcExpr+" <= ?", f.MaxTTC)
+	addRange("price_ht >= ", f.MinHT)
+	addRange("price_ht <= ", f.MaxHT)
+	addRange(ttcExpr+" >= ", f.MinTTC)
+	addRange(ttcExpr+" <= ", f.MaxTTC)
 
 	query := `SELECT ` + productColumns + ` FROM products`
 	if len(conds) > 0 {
