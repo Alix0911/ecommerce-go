@@ -3,5 +3,5 @@
 .DS_Store
 .claude
 Dockerfile
-docker-compose.yml
+compose.yml
 README.md
