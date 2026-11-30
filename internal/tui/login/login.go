@@ -1,26 +1,15 @@
-// Package client contient les écrans Bubble Tea du CLI client.
-package client
+// Package login contient l'écran de connexion, partagé par les CLI client et admin.
+package login
 
 import (
 	"errors"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
-	"charm.land/lipgloss/v2"
 
 	"shop/internal/apiclient"
 	"shop/internal/models"
-)
-
-// ---------------------------------------------------------------------------
-// Styles (lipgloss)
-// ---------------------------------------------------------------------------
-
-var (
-	titleStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("212")).MarginBottom(1)
-	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("196"))
-	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("42"))
-	helpStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
+	"shop/internal/tui/style"
 )
 
 // ---------------------------------------------------------------------------
@@ -48,26 +37,40 @@ func loginCmd(api *apiclient.Client, email, password string) tea.Cmd {
 // Model
 // ---------------------------------------------------------------------------
 
-// LoginModel est l'écran de connexion.
-type LoginModel struct {
+// Model est l'écran de connexion.
+type Model struct {
 	api     *apiclient.Client
+	title   string
 	form    *huh.Form
 	loading bool         // true pendant l'appel HTTP
-	err     string       // dernier message d'erreur de l'API
+	err     string       // dernier message d'erreur
 	user    *models.User // rempli quand la connexion a réussi
 }
 
-func NewLoginModel(api *apiclient.Client) LoginModel {
-	return LoginModel{api: api, form: newLoginForm("")}
+func New(api *apiclient.Client, title string) Model {
+	return Model{api: api, title: title, form: newForm("")}
 }
 
-// newLoginForm crée le formulaire huh. Un formulaire huh terminé ne peut pas
+// User renvoie l'utilisateur connecté, ou nil tant que la connexion n'a pas réussi.
+// Un écran parent (ex. le CLI admin) s'en sert pour savoir quand passer à la suite.
+func (m Model) User() *models.User {
+	return m.user
+}
+
+// WithError affiche un message d'erreur venant de l'extérieur
+// (ex. "accès réservé aux administrateurs").
+func (m Model) WithError(msg string) Model {
+	m.err = msg
+	return m
+}
+
+// newForm crée le formulaire huh. Un formulaire huh terminé ne peut pas
 // être réutilisé : après une erreur on en recrée un (en gardant l'email tapé).
 //
 // On lit les valeurs avec form.GetString("email") plutôt qu'avec .Value(&m.email) :
 // le model est copié à chaque Update (récepteur par valeur), un pointeur vers
 // un de ses champs pointerait vers une ancienne copie.
-func newLoginForm(email string) *huh.Form {
+func newForm(email string) *huh.Form {
 	return huh.NewForm(
 		huh.NewGroup(
 			huh.NewInput().
@@ -95,12 +98,12 @@ func notEmpty(msg string) func(string) error {
 
 // Init : la première commande à lancer. Le formulaire a besoin de la sienne
 // (curseur qui clignote, focus du premier champ...).
-func (m LoginModel) Init() tea.Cmd {
+func (m Model) Init() tea.Cmd {
 	return m.form.Init()
 }
 
 // Update reçoit TOUS les événements : touches, réponses HTTP, redimensionnement...
-func (m LoginModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 
 	case tea.KeyPressMsg:
@@ -120,7 +123,7 @@ func (m LoginModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case loginErrorMsg:
 		m.loading = false
 		m.err = msg.err.Error() // ex. "email ou mot de passe incorrect" (message de l'API)
-		m.form = newLoginForm(m.form.GetString("email"))
+		m.form = newForm(m.form.GetString("email"))
 		return m, m.form.Init()
 	}
 
@@ -150,13 +153,13 @@ func (m LoginModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // View transforme l'état en texte. Elle est appelée après chaque Update.
-func (m LoginModel) View() tea.View {
-	s := titleStyle.Render("🛒 Shop — Connexion") + "\n"
+func (m Model) View() tea.View {
+	s := style.Title.Render(m.title) + "\n"
 
 	switch {
 	case m.user != nil:
-		s += successStyle.Render("Connecté en tant que "+m.user.Email) + "\n\n"
-		s += helpStyle.Render("q : quitter")
+		s += style.Success.Render("Connecté en tant que "+m.user.Email) + "\n\n"
+		s += style.Help.Render("q : quitter")
 
 	case m.loading:
 		s += "Connexion en cours…"
@@ -164,9 +167,9 @@ func (m LoginModel) View() tea.View {
 	default:
 		s += m.form.View()
 		if m.err != "" {
-			s += "\n" + errorStyle.Render("✗ "+m.err)
+			s += "\n" + style.Error.Render("✗ "+m.err)
 		}
-		s += "\n" + helpStyle.Render("ctrl+c : quitter")
+		s += "\n" + style.Help.Render("ctrl+c : quitter")
 	}
 
 	return tea.NewView(s + "\n")
