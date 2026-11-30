@@ -8,6 +8,7 @@ import (
 
 	"shop/internal/apiclient"
 	"shop/internal/models"
+	"shop/internal/tui/format"
 	"shop/internal/tui/style"
 )
 
@@ -74,7 +75,7 @@ func (m productsModel) update(msg tea.Msg) (productsModel, tea.Cmd) {
 		for _, p := range msg.products {
 			rows = append(rows, table.Row{
 				p.Ref, p.Name, p.Category,
-				euros(p.PriceHT), fmt.Sprintf("%d %%", p.VATRate), euros(p.PriceTTC),
+				format.Euros(p.PriceHT), fmt.Sprintf("%d %%", p.VATRate), format.Euros(p.PriceTTC),
 			})
 		}
 		m.table.SetRows(rows)
@@ -115,9 +116,4 @@ func (m productsModel) view() string {
 		s += fmt.Sprintf("%d produit(s)\n", len(m.table.Rows()))
 	}
 	return s + "\n" + style.Help.Render("↑/↓ : naviguer • n : nouveau produit • r : rafraîchir • esc : menu")
-}
-
-// euros formate des centimes : 4410 -> "44,10 €"
-func euros(cents int64) string {
-	return fmt.Sprintf("%d,%02d €", cents/100, cents%100)
 }

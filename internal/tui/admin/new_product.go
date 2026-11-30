@@ -10,6 +10,7 @@ import (
 
 	"shop/internal/apiclient"
 	"shop/internal/models"
+	"shop/internal/tui/format"
 	"shop/internal/tui/style"
 )
 
@@ -63,7 +64,7 @@ func newProductForm(in productInput) *huh.Form {
 			huh.NewInput().Key("category").Title("Catégorie").
 				Value(&in.Category).Validate(required),
 			huh.NewInput().Key("price").Title("Prix HT (€)").Placeholder("12,50").
-				Value(&in.Price).Validate(func(s string) error { _, err := parseEuros(s); return err }),
+				Value(&in.Price).Validate(func(s string) error { _, err := format.ParseEuros(s); return err }),
 			huh.NewInput().Key("vat").Title("TVA (%)").
 				Value(&in.VAT).Validate(func(s string) error { _, err := parseVAT(s); return err }),
 		),
@@ -106,7 +107,7 @@ func (m newProductModel) update(msg tea.Msg) (newProductModel, tea.Cmd) {
 		Price:       m.form.GetString("price"),
 		VAT:         m.form.GetString("vat"),
 	}
-	price, _ := parseEuros(m.input.Price)
+	price, _ := format.ParseEuros(m.input.Price)
 	vat, _ := parseVAT(m.input.VAT)
 
 	m.saving = true
@@ -141,27 +142,6 @@ func required(s string) error {
 		return errors.New("champ obligatoire")
 	}
 	return nil
-}
-
-// parseEuros convertit "12,50" ou "12.50" ou "12" en centimes (1250),
-// sans passer par un float (pas d'erreur d'arrondi).
-func parseEuros(s string) (int64, error) {
-	s = strings.ReplaceAll(strings.TrimSpace(s), ",", ".")
-	errFormat := errors.New("prix invalide (ex. 12,50)")
-
-	whole, frac, _ := strings.Cut(s, ".")
-	if whole == "" || len(frac) > 2 {
-		return 0, errFormat
-	}
-	for len(frac) < 2 {
-		frac += "0" // "12.5" -> 50 centimes
-	}
-	e, err1 := strconv.ParseInt(whole, 10, 64)
-	c, err2 := strconv.ParseInt(frac, 10, 64)
-	if err1 != nil || err2 != nil || e < 0 || c < 0 {
-		return 0, errFormat
-	}
-	return e*100 + c, nil
 }
 
 func parseVAT(s string) (int64, error) {

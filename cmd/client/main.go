@@ -11,7 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"shop/internal/apiclient"
-	"shop/internal/tui/login"
+	"shop/internal/tui/client"
 )
 
 func main() {
@@ -21,7 +21,7 @@ func main() {
 	}
 	api := apiclient.New(baseURL)
 
-	p := tea.NewProgram(login.New(api, "🛒 Shop — Connexion"))
+	p := tea.NewProgram(client.New(api))
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "erreur :", err)
 		os.Exit(1)
