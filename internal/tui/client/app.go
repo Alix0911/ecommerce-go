@@ -17,7 +17,13 @@ import (
 type screen int
 
 const (
-	screenLogin screen = iota
+	// avant connexion
+	screenWelcome screen = iota
+	screenLogin
+	screenRegister
+	screenConfirm // = étape "code" de l'inscription, accessible directement
+	screenForgot
+	// après connexion
 	screenMenu
 	screenCatalog
 	screenBasket
@@ -52,18 +58,22 @@ type App struct {
 	user   *models.User
 	screen screen
 
-	login   login.Model
-	menu    menuModel
-	catalog catalogModel
-	basket  basketModel
+	welcome  welcomeModel
+	login    login.Model
+	register registerModel // sert aussi pour screenConfirm
+	forgot   forgotModel
+	menu     menuModel
+	catalog  catalogModel
+	basket   basketModel
 }
 
 func New(api *apiclient.Client) App {
-	return App{api: api, screen: screenLogin, login: login.New(api, loginTitle)}
+	welcome, _ := newWelcome() // sa commande de démarrage est lancée par Init
+	return App{api: api, screen: screenWelcome, welcome: welcome}
 }
 
 func (a App) Init() tea.Cmd {
-	return a.login.Init()
+	return a.welcome.form.Init()
 }
 
 func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -74,17 +84,30 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case goToMsg:
 		return a.open(msg.to)
+	case toLoginMsg:
+		// après une inscription confirmée ou un mot de passe réinitialisé
+		a.screen = screenLogin
+		a.login = login.New(a.api, loginTitle).WithEmail(msg.email).WithInfo(msg.info)
+		return a, a.login.Init()
 	case logoutMsg:
 		a.user = nil
-		a.login = login.New(a.api, loginTitle)
-		a.screen = screenLogin
-		return a, tea.Batch(logoutCmd(a.api), a.login.Init())
+		a, cmd := a.open(screenWelcome)
+		return a, tea.Batch(logoutCmd(a.api), cmd)
 	}
 
 	var cmd tea.Cmd
 	switch a.screen {
+	case screenWelcome:
+		a.welcome, cmd = a.welcome.update(msg)
 	case screenLogin:
+		if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "esc" {
+			return a, goTo(screenWelcome)
+		}
 		return a.updateLogin(msg)
+	case screenRegister, screenConfirm:
+		a.register, cmd = a.register.update(msg)
+	case screenForgot:
+		a.forgot, cmd = a.forgot.update(msg)
 	case screenMenu:
 		a.menu, cmd = a.menu.update(msg)
 	case screenCatalog:
@@ -113,6 +136,17 @@ func (a App) open(s screen) (App, tea.Cmd) {
 	a.screen = s
 	var cmd tea.Cmd
 	switch s {
+	case screenWelcome:
+		a.welcome, cmd = newWelcome()
+	case screenLogin:
+		a.login = login.New(a.api, loginTitle)
+		cmd = a.login.Init()
+	case screenRegister:
+		a.register, cmd = newRegister(a.api, false)
+	case screenConfirm:
+		a.register, cmd = newRegister(a.api, true)
+	case screenForgot:
+		a.forgot, cmd = newForgot(a.api)
 	case screenMenu:
 		a.menu, cmd = newMenu()
 	case screenCatalog:
@@ -124,11 +158,21 @@ func (a App) open(s screen) (App, tea.Cmd) {
 }
 
 func (a App) View() tea.View {
-	if a.screen == screenLogin {
-		return a.login.View()
+	// Écrans avant connexion : pas d'en-tête avec l'email
+	switch a.screen {
+	case screenWelcome:
+		return tea.NewView(a.welcome.view() + "\n")
+	case screenLogin:
+		v := a.login.View()
+		v.Content += style.Help.Render("esc : retour") + "\n"
+		return v
+	case screenRegister, screenConfirm:
+		return tea.NewView(a.register.view() + "\n")
+	case screenForgot:
+		return tea.NewView(a.forgot.view() + "\n")
 	}
 
-	s := style.Title.Render("🛒 Shop") + "  " + style.Help.Render(a.user.Email) + "\n"
+	s := style.Header("🛒 Shop", a.user.Email)
 	switch a.screen {
 	case screenMenu:
 		s += a.menu.view()

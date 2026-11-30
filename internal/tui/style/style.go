@@ -9,3 +9,10 @@ var (
 	Success = lipgloss.NewStyle().Foreground(lipgloss.Color("42"))
 	Help    = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
 )
+
+// Header affiche le titre et l'email de l'utilisateur sur la même ligne.
+// On retire la marge du bas de Title : sinon Render produit 2 lignes
+// et tout ce qui est ajouté après (l'email) passe à la ligne suivante.
+func Header(title, email string) string {
+	return Title.UnsetMarginBottom().Render(title) + "  " + Help.Render(email) + "\n\n"
+}

@@ -144,7 +144,7 @@ func (a App) View() tea.View {
 		return a.login.View()
 	}
 
-	s := style.Title.Render("🔧 Shop Admin") + "  " + style.Help.Render(a.user.Email) + "\n"
+	s := style.Header("🔧 Shop Admin", a.user.Email)
 	if a.flash != "" {
 		s += style.Success.Render("✓ "+a.flash) + "\n\n"
 	}

@@ -44,6 +44,7 @@ type Model struct {
 	form    *huh.Form
 	loading bool         // true pendant l'appel HTTP
 	err     string       // dernier message d'erreur
+	info    string       // message de succès venant de l'extérieur
 	user    *models.User // rempli quand la connexion a réussi
 }
 
@@ -61,6 +62,19 @@ func (m Model) User() *models.User {
 // (ex. "accès réservé aux administrateurs").
 func (m Model) WithError(msg string) Model {
 	m.err = msg
+	return m
+}
+
+// WithInfo affiche un message de succès venant de l'extérieur
+// (ex. "compte confirmé, vous pouvez vous connecter").
+func (m Model) WithInfo(msg string) Model {
+	m.info = msg
+	return m
+}
+
+// WithEmail pré-remplit le champ email (ex. juste après l'inscription).
+func (m Model) WithEmail(email string) Model {
+	m.form = newForm(email)
 	return m
 }
 
@@ -144,6 +158,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.form.State == huh.StateCompleted {
 		m.loading = true
 		m.err = ""
+		m.info = ""
 		email := m.form.GetString("email")
 		password := m.form.GetString("password")
 		return m, tea.Batch(cmd, loginCmd(m.api, email, password))
@@ -165,6 +180,9 @@ func (m Model) View() tea.View {
 		s += "Connexion en cours…"
 
 	default:
+		if m.info != "" {
+			s += style.Success.Render("✓ "+m.info) + "\n\n"
+		}
 		s += m.form.View()
 		if m.err != "" {
 			s += "\n" + style.Error.Render("✗ "+m.err)
