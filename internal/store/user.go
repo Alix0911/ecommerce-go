@@ -89,3 +89,68 @@ func CreateUserWithRole(db *sql.DB, email, passwordHash, role string, confirmed 
 	}
 	return id, err
 }
+
+func ListUsers(db *sql.DB) ([]models.User, error) {
+	rows, err := db.Query(`SELECT id, email, role, confirmed, created_at FROM users ORDER BY email`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	users := []models.User{}
+	for rows.Next() {
+		var u models.User
+		if err := rows.Scan(&u.ID, &u.Email, &u.Role, &u.Confirmed, &u.CreatedAt); err != nil {
+			return nil, err
+		}
+		users = append(users, u)
+	}
+	return users, rows.Err()
+}
+
+func UpdateUser(db *sql.DB, id int64, email, role, newHash string) (bool, error) {
+	res, err := db.Exec(
+		`UPDATE users
+		 SET email = $2, role = $3, password_hash = COALESCE(NULLIF($4, ''), password_hash)
+		 WHERE id = $1`,
+		id, email, role, newHash,
+	)
+	if isUniqueViolation(err) {
+		return false, ErrEmailTaken
+	}
+	if err != nil {
+		return false, err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return false, err
+	}
+
+	if newHash != "" {
+		if _, err := db.Exec(`DELETE FROM sessions WHERE user_id = $1`, id); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+func ConfirmUserByID(db *sql.DB, id int64) (bool, error) {
+	res, err := db.Exec(`UPDATE users SET confirmed = TRUE, confirm_code = NULL WHERE id = $1`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+func DeleteUser(db *sql.DB, id int64) (bool, error) {
+	res, err := db.Exec(
+		`DELETE FROM users
+		 WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM orders WHERE user_id = $1)`,
+		id,
+	)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}

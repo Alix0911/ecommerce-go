@@ -29,7 +29,7 @@ func newMenuForm() *huh.Form {
 				Options(
 					huh.NewOption("Produits", "products"),
 					huh.NewOption("Commandes (à venir)", "orders"),
-					huh.NewOption("Utilisateurs (à venir)", "users"),
+					huh.NewOption("Utilisateurs", "users"),
 					huh.NewOption("Se déconnecter", "logout"),
 					huh.NewOption("Quitter", "quit"),
 				),
@@ -50,13 +50,15 @@ func (m menuModel) update(msg tea.Msg) (menuModel, tea.Cmd) {
 	switch m.form.GetString("choice") {
 	case "products":
 		return m, goTo(screenProducts)
+	case "users":
+		return m, goTo(screenUsers)
 	case "logout":
 		return m, func() tea.Msg { return logoutMsg{} }
 	case "quit":
 		return m, tea.Quit
 	default:
-		// Commandes / Utilisateurs : les routes n'existent pas encore côté API
-		m.info = "Pas encore disponible : les routes admin correspondantes n'existent pas encore dans l'API."
+		// Commandes : les routes n'existent pas encore côté API
+		m.info = "Pas encore disponible : les routes admin des commandes n'existent pas encore dans l'API."
 		m.form = newMenuForm()
 		return m, m.form.Init()
 	}

@@ -35,6 +35,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/basket/items/{ref}", s.requireAuth(s.handleRemoveBasketItem))
 
 	mux.HandleFunc("POST /api/admin/products", s.requireAdmin(s.handleCreateProduct))
+	mux.HandleFunc("GET /api/admin/users", s.requireAdmin(s.handleListUsers))
+	mux.HandleFunc("POST /api/admin/users", s.requireAdmin(s.handleCreateUser))
+	mux.HandleFunc("PUT /api/admin/users/{id}", s.requireAdmin(s.handleUpdateUser))
+	mux.HandleFunc("POST /api/admin/users/{id}/confirm", s.requireAdmin(s.handleConfirmUser))
+	mux.HandleFunc("DELETE /api/admin/users/{id}", s.requireAdmin(s.handleDeleteUser))
 
 	return mux
 }
