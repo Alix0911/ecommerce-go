@@ -22,6 +22,8 @@ const (
 	screenMenu
 	screenProducts
 	screenNewProduct
+	screenUsers
+	screenUserForm
 )
 
 // ---------------------------------------------------------------------------
@@ -59,6 +61,8 @@ type App struct {
 	menu       menuModel
 	products   productsModel
 	newProduct newProductModel
+	users      usersModel
+	userForm   userFormModel
 }
 
 func New(api *apiclient.Client) App {
@@ -83,6 +87,16 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a, cmd := a.open(screenProducts)
 		a.flash = "Produit " + msg.product.Ref + " créé : " + msg.product.Name
 		return a, cmd
+	case openUserFormMsg:
+		a.flash = ""
+		a.screen = screenUserForm
+		var cmd tea.Cmd
+		a.userForm, cmd = newUserForm(a.api, msg.user)
+		return a, cmd
+	case userDoneMsg:
+		a, cmd := a.open(screenUsers)
+		a.flash = msg.info
+		return a, cmd
 	case logoutMsg:
 		a.user = nil
 		a.login = login.New(a.api, loginTitle)
@@ -101,6 +115,10 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.products, cmd = a.products.update(msg)
 	case screenNewProduct:
 		a.newProduct, cmd = a.newProduct.update(msg)
+	case screenUsers:
+		a.users, cmd = a.users.update(msg)
+	case screenUserForm:
+		a.userForm, cmd = a.userForm.update(msg)
 	}
 	return a, cmd
 }
@@ -135,6 +153,8 @@ func (a App) open(s screen) (App, tea.Cmd) {
 		a.products, cmd = newProducts(a.api)
 	case screenNewProduct:
 		a.newProduct, cmd = newNewProduct(a.api, productInput{VAT: "20"})
+	case screenUsers:
+		a.users, cmd = newUsers(a.api)
 	}
 	return a, cmd
 }
@@ -156,6 +176,10 @@ func (a App) View() tea.View {
 		s += a.products.view()
 	case screenNewProduct:
 		s += a.newProduct.view()
+	case screenUsers:
+		s += a.users.view()
+	case screenUserForm:
+		s += a.userForm.view()
 	}
 	return tea.NewView(s + "\n")
 }
