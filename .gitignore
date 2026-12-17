@@ -1,2 +1,3 @@
 *.db
 .DS_Store
+ssh_host_key*
