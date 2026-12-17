@@ -35,6 +35,20 @@ services:
       seed:
         condition: service_completed_successfully
     restart: unless-stopped
-
+  ssh:
+    build: .
+    entrypoint: ["/app/ssh"]
+    environment:
+      API_URL: http://api:8080
+      SSH_HOST_KEY: /data/ssh_host_key
+    ports:
+      - "2222:2222"
+      - "2223:2223"
+    volumes:
+      - sshkey:/data
+    depends_on:
+      - api
+    restart: unless-stopped
 volumes:
   pgdata:
+  sshkey:
