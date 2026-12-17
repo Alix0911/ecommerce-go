@@ -94,7 +94,7 @@ func SearchProducts(db *sql.DB, f ProductFilter) ([]models.Product, error) {
 		conds = append(conds, "(name ILIKE "+like+" OR description ILIKE "+like+")")
 	}
 	if f.Category != "" {
-		conds = append(conds, "category = "+arg(f.Category))
+		conds = append(conds, "lower(category) = lower("+arg(f.Category)+")")
 	}
 
 	addRange := func(expr string, v *int64) {
