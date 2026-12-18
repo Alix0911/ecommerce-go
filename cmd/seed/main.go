@@ -19,8 +19,11 @@ func main() {
 	}
 	defer database.Close()
 
-	seedUser(database, "admin@shop.fr", "admin1234", "admin")
-	seedUser(database, "client@shop.fr", "client1234", "client")
+	// Les mots de passe viennent de l'environnement (.env) : sur le serveur en ligne, ils
+	// ne doivent pas être ceux de démo, publiés dans le README. Le seed ne recrée jamais
+	// un compte existant : il faut les choisir avant le premier lancement.
+	seedUser(database, "admin@shop.fr", envOr("SEED_ADMIN_PASSWORD", "admin1234"), "admin")
+	seedUser(database, "client@shop.fr", envOr("SEED_CLIENT_PASSWORD", "client1234"), "client")
 	seedProducts(database)
 }
 
@@ -37,7 +40,7 @@ func seedUser(database *sql.DB, email, password, role string) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Printf("compte %s créé : %s / %s", role, email, password)
+	log.Printf("compte %s créé : %s", role, email) // pas le mot de passe : les logs sont lisibles par d'autres
 }
 
 func seedProducts(database *sql.DB) {
