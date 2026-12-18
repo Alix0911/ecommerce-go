@@ -21,6 +21,7 @@ func newMenu() (menuModel, tea.Cmd) {
 				Options(
 					huh.NewOption("Rechercher des produits", "catalog"),
 					huh.NewOption("Mon panier", "basket"),
+					huh.NewOption("Mes commandes", "orders"),
 					huh.NewOption("Se déconnecter", "logout"),
 					huh.NewOption("Quitter", "quit"),
 				),
@@ -43,6 +44,8 @@ func (m menuModel) update(msg tea.Msg) (menuModel, tea.Cmd) {
 		return m, goTo(screenCatalog)
 	case "basket":
 		return m, goTo(screenBasket)
+	case "orders":
+		return m, goTo(screenOrders)
 	case "logout":
 		return m, func() tea.Msg { return logoutMsg{} }
 	default:

@@ -62,6 +62,11 @@ CREATE TABLE IF NOT EXISTS orders (
     CHECK (status <> 'cancelled' OR cancel_reason IS NOT NULL)
 );
 
+-- identifiant du paiement chez Stripe (pi_...) ; ALTER pour les bases déjà créées
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_id TEXT;
+-- date du remboursement Stripe (annulation d'une commande payée) ; NULL = pas remboursée
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMPTZ;
+
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 
 CREATE TABLE IF NOT EXISTS order_items (

@@ -103,6 +103,11 @@ func (m basketModel) update(msg tea.Msg) (basketModel, tea.Cmd) {
 		case "r":
 			m.loading = true
 			return m, basketCmd(m.api.GetBasket)
+		case "p":
+			if m.basket != nil && len(m.basket.Items) > 0 {
+				b := m.basket
+				return m, func() tea.Msg { return openPaymentMsg{b} }
+			}
 		}
 
 		// Les touches suivantes agissent sur la ligne sélectionnée
@@ -157,5 +162,5 @@ func (m basketModel) view() string {
 	if m.err != "" {
 		s += "\n" + style.Error.Render("✗ "+m.err) + "\n"
 	}
-	return s + "\n" + style.Help.Render("+/- : quantité • d : retirer • v : vider • c : catalogue • esc : menu")
+	return s + "\n" + style.Help.Render("+/- : quantité • d : retirer • v : vider • p : payer • c : catalogue • esc : menu")
 }

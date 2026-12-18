@@ -6,3 +6,4 @@ Dockerfile
 compose.yml
 README.md
 ssh_host_key*
+.env

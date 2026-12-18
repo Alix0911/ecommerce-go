@@ -12,7 +12,6 @@ type logoutMsg struct{}
 // menuModel : le menu principal, un simple huh.Select.
 type menuModel struct {
 	form *huh.Form
-	info string // ex. "pas encore disponible"
 }
 
 func newMenu() (menuModel, tea.Cmd) {
@@ -28,7 +27,7 @@ func newMenuForm() *huh.Form {
 				Title("Que voulez-vous faire ?").
 				Options(
 					huh.NewOption("Produits", "products"),
-					huh.NewOption("Commandes (à venir)", "orders"),
+					huh.NewOption("Commandes", "orders"),
 					huh.NewOption("Utilisateurs", "users"),
 					huh.NewOption("Se déconnecter", "logout"),
 					huh.NewOption("Quitter", "quit"),
@@ -50,24 +49,17 @@ func (m menuModel) update(msg tea.Msg) (menuModel, tea.Cmd) {
 	switch m.form.GetString("choice") {
 	case "products":
 		return m, goTo(screenProducts)
+	case "orders":
+		return m, goTo(screenOrders)
 	case "users":
 		return m, goTo(screenUsers)
 	case "logout":
 		return m, func() tea.Msg { return logoutMsg{} }
-	case "quit":
-		return m, tea.Quit
 	default:
-		// Commandes : les routes n'existent pas encore côté API
-		m.info = "Pas encore disponible : les routes admin des commandes n'existent pas encore dans l'API."
-		m.form = newMenuForm()
-		return m, m.form.Init()
+		return m, tea.Quit
 	}
 }
 
 func (m menuModel) view() string {
-	s := m.form.View()
-	if m.info != "" {
-		s += "\n" + style.Help.Render(m.info)
-	}
-	return s + "\n" + style.Help.Render("↑/↓ : choisir • entrée : valider • ctrl+c : quitter")
+	return m.form.View() + "\n" + style.Help.Render("↑/↓ : choisir • entrée : valider • ctrl+c : quitter")
 }

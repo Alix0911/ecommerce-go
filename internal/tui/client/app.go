@@ -27,6 +27,8 @@ const (
 	screenMenu
 	screenCatalog
 	screenBasket
+	screenPayment
+	screenOrders
 )
 
 // ---------------------------------------------------------------------------
@@ -57,6 +59,7 @@ type App struct {
 	api    *apiclient.Client
 	user   *models.User
 	screen screen
+	flash  string // message de succès affiché sous l'en-tête (ex. "Commande payée")
 
 	welcome  welcomeModel
 	login    login.Model
@@ -65,6 +68,8 @@ type App struct {
 	menu     menuModel
 	catalog  catalogModel
 	basket   basketModel
+	payment  paymentModel
+	orders   ordersModel
 }
 
 func New(api *apiclient.Client) App {
@@ -83,7 +88,18 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, tea.Quit
 		}
 	case goToMsg:
+		a.flash = ""
 		return a.open(msg.to)
+	case openPaymentMsg:
+		a.flash = ""
+		a.screen = screenPayment
+		var cmd tea.Cmd
+		a.payment, cmd = newPayment(a.api, msg.basket)
+		return a, cmd
+	case paidMsg:
+		a, cmd := a.open(screenOrders)
+		a.flash = "Paiement accepté : commande " + msg.ref + " créée"
+		return a, cmd
 	case toLoginMsg:
 		// après une inscription confirmée ou un mot de passe réinitialisé
 		a.screen = screenLogin
@@ -114,6 +130,10 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.catalog, cmd = a.catalog.update(msg)
 	case screenBasket:
 		a.basket, cmd = a.basket.update(msg)
+	case screenPayment:
+		a.payment, cmd = a.payment.update(msg)
+	case screenOrders:
+		a.orders, cmd = a.orders.update(msg)
 	}
 	return a, cmd
 }
@@ -153,6 +173,8 @@ func (a App) open(s screen) (App, tea.Cmd) {
 		a.catalog, cmd = newCatalog(a.api)
 	case screenBasket:
 		a.basket, cmd = newBasket(a.api)
+	case screenOrders:
+		a.orders, cmd = newOrders(a.api)
 	}
 	return a, cmd
 }
@@ -173,6 +195,9 @@ func (a App) View() tea.View {
 	}
 
 	s := style.Header("🛒 Shop", a.user.Email)
+	if a.flash != "" {
+		s += style.Success.Render("✓ "+a.flash) + "\n\n"
+	}
 	switch a.screen {
 	case screenMenu:
 		s += a.menu.view()
@@ -180,6 +205,10 @@ func (a App) View() tea.View {
 		s += a.catalog.view()
 	case screenBasket:
 		s += a.basket.view()
+	case screenPayment:
+		s += a.payment.view()
+	case screenOrders:
+		s += a.orders.view()
 	}
 	return tea.NewView(s + "\n")
 }
